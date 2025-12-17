@@ -392,6 +392,12 @@ def load_commands() -> None:
                 if not show_severity and format != "csv":
                     raise click.BadOptionUsage("--exclude-severity", "--exclude-severity works only with format=csv")
 
+                if datadog and prometheus_url:
+                    raise click.BadOptionUsage(
+                        "--datadog",
+                        "--datadog and --prometheus-url are mutually exclusive. Use one or the other."
+                    )
+
                 try:
                     config = Config(
                         kubeconfig=kubeconfig,

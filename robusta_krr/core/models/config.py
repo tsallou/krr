@@ -50,6 +50,14 @@ class Config(pd.BaseSettings):
     coralogix_token: Optional[pd.SecretStr] = pd.Field(None)
     openshift: bool = pd.Field(False)
 
+    # Datadog Settings
+    datadog: bool = pd.Field(False)
+    datadog_api_key: Optional[pd.SecretStr] = pd.Field(None)
+    datadog_app_key: Optional[pd.SecretStr] = pd.Field(None)
+    datadog_site: str = pd.Field("datadoghq.com")
+    datadog_cluster: Optional[str] = pd.Field(None)
+    datadog_metric_prefix: Optional[str] = pd.Field(None)
+
     # Threading settings
     max_workers: int = pd.Field(6, ge=1)
     

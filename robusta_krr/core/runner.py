@@ -19,6 +19,7 @@ import traceback
 from robusta_krr.core.abstract.strategies import ResourceRecommendation, RunResult
 from robusta_krr.core.integrations.kubernetes import KubernetesLoader
 from robusta_krr.core.integrations.prometheus import ClusterNotSpecifiedException, PrometheusMetricsLoader
+from robusta_krr.core.integrations.datadog import DatadogMetricsLoader, DatadogNotConfigured, DatadogConnectionError
 from robusta_krr.core.models.config import settings
 from robusta_krr.core.models.objects import K8sObjectData
 from robusta_krr.core.models.result import ResourceAllocations, ResourceScan, ResourceType, Result, StrategyData
@@ -43,11 +44,11 @@ class CriticalRunnerException(Exception): ...
 
 
 class Runner:
-    EXPECTED_EXCEPTIONS = (KeyboardInterrupt, PrometheusNotFound)
+    EXPECTED_EXCEPTIONS = (KeyboardInterrupt, PrometheusNotFound, DatadogNotConfigured, DatadogConnectionError)
 
     def __init__(self) -> None:
         self._k8s_loader = KubernetesLoader()
-        self._metrics_service_loaders: dict[Optional[str], Union[PrometheusMetricsLoader, Exception]] = {}
+        self._metrics_service_loaders: dict[Optional[str], Union[PrometheusMetricsLoader, DatadogMetricsLoader, Exception]] = {}
         self._metrics_service_loaders_error_logged: set[Exception] = set()
         self._strategy = settings.create_strategy()
 
@@ -56,10 +57,13 @@ class Runner:
         # This executor will be running calculations for recommendations
         self._executor = ThreadPoolExecutor(settings.max_workers)
 
-    def _get_prometheus_loader(self, cluster: Optional[str]) -> Optional[PrometheusMetricsLoader]:
+    def _get_metrics_loader(self, cluster: Optional[str]) -> Optional[Union[PrometheusMetricsLoader, DatadogMetricsLoader]]:
         if cluster not in self._metrics_service_loaders:
             try:
-                self._metrics_service_loaders[cluster] = PrometheusMetricsLoader(cluster=cluster)
+                if settings.datadog:
+                    self._metrics_service_loaders[cluster] = DatadogMetricsLoader(cluster=cluster)
+                else:
+                    self._metrics_service_loaders[cluster] = PrometheusMetricsLoader(cluster=cluster)
             except Exception as e:
                 self._metrics_service_loaders[cluster] = e
 
@@ -339,12 +343,12 @@ class Runner:
 
     async def _calculate_object_recommendations(self, object: K8sObjectData) -> Optional[RunResult]:
         try:
-            prometheus_loader = self._get_prometheus_loader(object.cluster)
+            metrics_loader = self._get_metrics_loader(object.cluster)
 
-            if prometheus_loader is None:
+            if metrics_loader is None:
                 return None
 
-            object.pods = await prometheus_loader.load_pods(object, self._strategy.settings.history_timedelta)
+            object.pods = await metrics_loader.load_pods(object, self._strategy.settings.history_timedelta)
             if object.pods == []:
                 # Fallback to Kubernetes API
                 object.pods = await self._k8s_loader.load_pods(object)
@@ -358,7 +362,7 @@ class Runner:
                         "Loaded pods from Kubernetes API instead."
                     )
 
-            metrics = await prometheus_loader.gather_data(
+            metrics = await metrics_loader.gather_data(
                 object,
                 self._strategy,
                 self._strategy.settings.history_timedelta,
@@ -377,12 +381,12 @@ class Runner:
             return None
 
     async def _check_data_availability(self, cluster: Optional[str]) -> None:
-        prometheus_loader = self._get_prometheus_loader(cluster)
-        if prometheus_loader is None:
+        metrics_loader = self._get_metrics_loader(cluster)
+        if metrics_loader is None:
             return
 
         try:
-            history_range = await prometheus_loader.get_history_range(timedelta(hours=5))
+            history_range = await metrics_loader.get_history_range(timedelta(hours=5))
         except ValueError:
             logger.info(
                 f"Unable to check how much historical data is available on cluster {cluster}. Will assume it is sufficient and calculate recommendations anyway. (You can usually ignore this. Not all Prometheus compatible metric stores support checking history settings.)"
@@ -454,8 +458,8 @@ class Runner:
             workloads = await self._k8s_loader.list_scannable_objects(clusters)
             if not clusters or len(clusters) == 1:
                 cluster_name = clusters[0] if clusters else None # its none if krr is running inside cluster
-                prometheus_loader = self._get_prometheus_loader(cluster_name)
-                cluster_summary = await prometheus_loader.get_cluster_summary()
+                metrics_loader = self._get_metrics_loader(cluster_name)
+                cluster_summary = await metrics_loader.get_cluster_summary()
             else:
                 cluster_summary = {}
             scans = await asyncio.gather(*[self._gather_object_allocations(k8s_object) for k8s_object in workloads])

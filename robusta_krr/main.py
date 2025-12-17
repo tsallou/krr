@@ -201,6 +201,42 @@ def load_commands() -> None:
                     help="Connect to Prometheus with a token read from /var/run/secrets/kubernetes.io/serviceaccount/token - recommended when running KRR inside an OpenShift cluster",
                     rich_help_panel="Prometheus Openshift Settings",
                 ),
+                datadog: bool = typer.Option(
+                    False,
+                    "--datadog",
+                    help="Use Datadog as the metrics source instead of Prometheus.",
+                    rich_help_panel="Datadog Settings",
+                ),
+                datadog_api_key: Optional[str] = typer.Option(
+                    None,
+                    "--datadog-api-key",
+                    help="Datadog API key. Can also be set via DD_API_KEY env variable.",
+                    rich_help_panel="Datadog Settings",
+                ),
+                datadog_app_key: Optional[str] = typer.Option(
+                    None,
+                    "--datadog-app-key",
+                    help="Datadog application key. Can also be set via DD_APP_KEY env variable.",
+                    rich_help_panel="Datadog Settings",
+                ),
+                datadog_site: str = typer.Option(
+                    "datadoghq.com",
+                    "--datadog-site",
+                    help="Datadog site (e.g., datadoghq.com, datadoghq.eu). Can also be set via DD_SITE env variable.",
+                    rich_help_panel="Datadog Settings",
+                ),
+                datadog_cluster: Optional[str] = typer.Option(
+                    None,
+                    "--datadog-cluster",
+                    help="Filter metrics by kube_cluster_name tag in Datadog.",
+                    rich_help_panel="Datadog Settings",
+                ),
+                datadog_metric_prefix: Optional[str] = typer.Option(
+                    None,
+                    "--datadog-metric-prefix",
+                    help="Metric prefix to use: 'container' or 'kubernetes'. Auto-detected if not specified.",
+                    rich_help_panel="Datadog Settings",
+                ),
                 cpu_min_value: int = typer.Option(
                     10,
                     "--cpu-min",
@@ -356,6 +392,12 @@ def load_commands() -> None:
                 if not show_severity and format != "csv":
                     raise click.BadOptionUsage("--exclude-severity", "--exclude-severity works only with format=csv")
 
+                if datadog and prometheus_url:
+                    raise click.BadOptionUsage(
+                        "--datadog",
+                        "--datadog and --prometheus-url are mutually exclusive. Use one or the other."
+                    )
+
                 try:
                     config = Config(
                         kubeconfig=kubeconfig,
@@ -380,6 +422,12 @@ def load_commands() -> None:
                         eks_service_name=eks_service_name,
                         coralogix_token=coralogix_token,
                         openshift=openshift,
+                        datadog=datadog,
+                        datadog_api_key=datadog_api_key,
+                        datadog_app_key=datadog_app_key,
+                        datadog_site=datadog_site,
+                        datadog_cluster=datadog_cluster,
+                        datadog_metric_prefix=datadog_metric_prefix,
                         max_workers=max_workers,
                         job_grouping_labels=job_grouping_labels,
                         job_grouping_limit=job_grouping_limit,

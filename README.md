@@ -73,7 +73,7 @@ Robusta KRR (Kubernetes Resource Recommender) is a CLI tool for **optimizing res
 [![Used to send data to KRR](./images/krr-datasources.svg)](#data-source-integrations)
 
 
-_View Instructions for: [Prometheus](#prometheus-victoria-metrics-and-thanos-auto-discovery), [Thanos](#prometheus-victoria-metrics-and-thanos-auto-discovery), [Victoria Metrics](#prometheus-victoria-metrics-and-thanos-auto-discovery), [Google Managed Prometheus](./docs/google-cloud-managed-service-for-prometheus.md), [Amazon Managed Prometheus](#amazon-managed-prometheus), [Azure Managed Prometheus](#azure-managed-prometheus), [Coralogix](#coralogix-managed-prometheus),[Grafana Cloud](#grafana-cloud-managed-prometheus) and [Grafana Mimir](#grafana-mimir-auto-discovery)_
+_View Instructions for: [Prometheus](#prometheus-victoria-metrics-and-thanos-auto-discovery), [Thanos](#prometheus-victoria-metrics-and-thanos-auto-discovery), [Victoria Metrics](#prometheus-victoria-metrics-and-thanos-auto-discovery), [Datadog](#datadog), [Google Managed Prometheus](./docs/google-cloud-managed-service-for-prometheus.md), [Amazon Managed Prometheus](#amazon-managed-prometheus), [Azure Managed Prometheus](#azure-managed-prometheus), [Coralogix](#coralogix-managed-prometheus),[Grafana Cloud](#grafana-cloud-managed-prometheus) and [Grafana Mimir](#grafana-mimir-auto-discovery)_
 
 
 
@@ -546,6 +546,53 @@ krr.py simple --prometheus-label cluster -l my-cluster-name
 ```
 
 You may also need the `-p` flag to explicitly give Prometheus' URL.
+
+</details>
+
+
+<details id="datadog">
+<summary>Datadog</summary>
+
+To use Datadog as your metrics source instead of Prometheus, use the `--datadog` flag.
+
+**Using environment variables (recommended):**
+
+```sh
+export DD_API_KEY="your-api-key"
+export DD_APP_KEY="your-app-key"
+krr simple --datadog
+```
+
+**Using CLI flags:**
+
+```sh
+krr simple --datadog --datadog-api-key your-api-key --datadog-app-key your-app-key
+```
+
+**Available Datadog options:**
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--datadog` | Enable Datadog as metrics source | `False` |
+| `--datadog-api-key` | Datadog API key (or `DD_API_KEY` env var) | - |
+| `--datadog-app-key` | Datadog application key (or `DD_APP_KEY` env var) | - |
+| `--datadog-site` | Datadog site (e.g., `datadoghq.eu`) | `datadoghq.com` |
+| `--datadog-cluster` | Filter metrics by `kube_cluster_name` tag | - |
+| `--datadog-metric-prefix` | Metric prefix: `container` or `kubernetes` | auto-detected |
+
+**EU region example:**
+
+```sh
+krr simple --datadog --datadog-site datadoghq.eu
+```
+
+**Filter by cluster:**
+
+```sh
+krr simple --datadog --datadog-cluster production
+```
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 </details>
 
